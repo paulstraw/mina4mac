@@ -11,15 +11,15 @@
 #   tools/determinism.sh run [binary]    unattended, mina4mac only: pause the perfbench mod, install seedprint, start a
 #                                        fresh run with -gamemode 0 (no menu), wait for "SEEDPRINT done", stop the game,
 #                                        restore the mods, then diff against the Wine build (default build/mina4mac)
-# Defaults: mina4mac is build/game with ~/Library/Application Support/mina4mac/.../Nolla_Games_Noita; the Wine build
+# Defaults ($NOITA_DIR and $NOITA_WINE_APP override them): mina4mac is build/game with ~/Library/Application Support/mina4mac/.../Nolla_Games_Noita; the Wine build
 # (tools/determinism.sh install wine) is the Sikarugir wrapper's GOG install and save.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-WINE_PREFIX="$HOME/Applications/Noita Sikarugir.app/Contents/SharedSupport/prefix/drive_c"
+WINE_PREFIX="${NOITA_WINE_APP:-$HOME/Applications/Noita Sikarugir.app}/Contents/SharedSupport/prefix/drive_c"
 dirs() {  # dirs <name|game dir> [save dir]
     case "$1" in
-    mina4mac) GAME=build/game SAVE="$HOME/Library/Application Support/mina4mac/AppData/LocalLow/Nolla_Games_Noita" ;;
+    mina4mac) GAME="${NOITA_DIR:-build/game}" SAVE="$HOME/Library/Application Support/mina4mac/AppData/LocalLow/Nolla_Games_Noita" ;;
     wine) GAME="$WINE_PREFIX/GOG Games/Noita" SAVE="$WINE_PREFIX/users/Sikarugir/AppData/LocalLow/Nolla_Games_Noita" ;;
     *) GAME=$1 SAVE=$2 ;;
     esac
