@@ -314,37 +314,31 @@ static const SteamMethod STEAM_M_ISteamRemoteStorage[] = {
     {"UGCRead", 27},
     {"GetCachedUGCCount", 28},
     {"GetCachedUGCHandle", 29},
-    {"GetFileListFromServer", 30},
-    {"FileFetch", 31},
-    {"FilePersist", 32},
-    {"SynchronizeToClient", 33},
-    {"SynchronizeToServer", 34},
-    {"ResetFileRequestState", 35},
-    {"PublishWorkshopFile", 36},
-    {"CreatePublishedFileUpdateRequest", 37},
-    {"UpdatePublishedFileFile", 38},
-    {"UpdatePublishedFilePreviewFile", 39},
-    {"UpdatePublishedFileTitle", 40},
-    {"UpdatePublishedFileDescription", 41},
-    {"UpdatePublishedFileVisibility", 42},
-    {"UpdatePublishedFileTags", 43},
-    {"CommitPublishedFileUpdate", 44},
-    {"GetPublishedFileDetails", 45},
-    {"DeletePublishedFile", 46},
-    {"EnumerateUserPublishedFiles", 47},
-    {"SubscribePublishedFile", 48},
-    {"EnumerateUserSubscribedFiles", 49},
-    {"UnsubscribePublishedFile", 50},
-    {"UpdatePublishedFileSetChangeDescription", 51},
-    {"GetPublishedItemVoteDetails", 52},
-    {"UpdateUserPublishedItemVote", 53},
-    {"GetUserPublishedItemVoteDetails", 54},
-    {"EnumerateUserSharedWorkshopFiles", 55},
-    {"PublishVideo", 56},
-    {"SetUserPublishedFileAction", 57},
-    {"EnumeratePublishedFilesByUserAction", 58},
-    {"EnumeratePublishedWorkshopFiles", 59},
-    {"UGCDownloadToLocation", 60},
+    {"PublishWorkshopFile", 30},
+    {"CreatePublishedFileUpdateRequest", 31},
+    {"UpdatePublishedFileFile", 32},
+    {"UpdatePublishedFilePreviewFile", 33},
+    {"UpdatePublishedFileTitle", 34},
+    {"UpdatePublishedFileDescription", 35},
+    {"UpdatePublishedFileVisibility", 36},
+    {"UpdatePublishedFileTags", 37},
+    {"CommitPublishedFileUpdate", 38},
+    {"GetPublishedFileDetails", 39},
+    {"DeletePublishedFile", 40},
+    {"EnumerateUserPublishedFiles", 41},
+    {"SubscribePublishedFile", 42},
+    {"EnumerateUserSubscribedFiles", 43},
+    {"UnsubscribePublishedFile", 44},
+    {"UpdatePublishedFileSetChangeDescription", 45},
+    {"GetPublishedItemVoteDetails", 46},
+    {"UpdateUserPublishedItemVote", 47},
+    {"GetUserPublishedItemVoteDetails", 48},
+    {"EnumerateUserSharedWorkshopFiles", 49},
+    {"PublishVideo", 50},
+    {"SetUserPublishedFileAction", 51},
+    {"EnumeratePublishedFilesByUserAction", 52},
+    {"EnumeratePublishedWorkshopFiles", 53},
+    {"UGCDownloadToLocation", 54},
 };
 enum { ISteamRemoteStorage_FileWrite = 0 };
 enum { ISteamRemoteStorage_FileRead = 1 };
@@ -376,37 +370,31 @@ enum { ISteamRemoteStorage_GetUGCDetails = 26 };
 enum { ISteamRemoteStorage_UGCRead = 27 };
 enum { ISteamRemoteStorage_GetCachedUGCCount = 28 };
 enum { ISteamRemoteStorage_GetCachedUGCHandle = 29 };
-enum { ISteamRemoteStorage_GetFileListFromServer = 30 };
-enum { ISteamRemoteStorage_FileFetch = 31 };
-enum { ISteamRemoteStorage_FilePersist = 32 };
-enum { ISteamRemoteStorage_SynchronizeToClient = 33 };
-enum { ISteamRemoteStorage_SynchronizeToServer = 34 };
-enum { ISteamRemoteStorage_ResetFileRequestState = 35 };
-enum { ISteamRemoteStorage_PublishWorkshopFile = 36 };
-enum { ISteamRemoteStorage_CreatePublishedFileUpdateRequest = 37 };
-enum { ISteamRemoteStorage_UpdatePublishedFileFile = 38 };
-enum { ISteamRemoteStorage_UpdatePublishedFilePreviewFile = 39 };
-enum { ISteamRemoteStorage_UpdatePublishedFileTitle = 40 };
-enum { ISteamRemoteStorage_UpdatePublishedFileDescription = 41 };
-enum { ISteamRemoteStorage_UpdatePublishedFileVisibility = 42 };
-enum { ISteamRemoteStorage_UpdatePublishedFileTags = 43 };
-enum { ISteamRemoteStorage_CommitPublishedFileUpdate = 44 };
-enum { ISteamRemoteStorage_GetPublishedFileDetails = 45 };
-enum { ISteamRemoteStorage_DeletePublishedFile = 46 };
-enum { ISteamRemoteStorage_EnumerateUserPublishedFiles = 47 };
-enum { ISteamRemoteStorage_SubscribePublishedFile = 48 };
-enum { ISteamRemoteStorage_EnumerateUserSubscribedFiles = 49 };
-enum { ISteamRemoteStorage_UnsubscribePublishedFile = 50 };
-enum { ISteamRemoteStorage_UpdatePublishedFileSetChangeDescription = 51 };
-enum { ISteamRemoteStorage_GetPublishedItemVoteDetails = 52 };
-enum { ISteamRemoteStorage_UpdateUserPublishedItemVote = 53 };
-enum { ISteamRemoteStorage_GetUserPublishedItemVoteDetails = 54 };
-enum { ISteamRemoteStorage_EnumerateUserSharedWorkshopFiles = 55 };
-enum { ISteamRemoteStorage_PublishVideo = 56 };
-enum { ISteamRemoteStorage_SetUserPublishedFileAction = 57 };
-enum { ISteamRemoteStorage_EnumeratePublishedFilesByUserAction = 58 };
-enum { ISteamRemoteStorage_EnumeratePublishedWorkshopFiles = 59 };
-enum { ISteamRemoteStorage_UGCDownloadToLocation = 60 };
+enum { ISteamRemoteStorage_PublishWorkshopFile = 30 };
+enum { ISteamRemoteStorage_CreatePublishedFileUpdateRequest = 31 };
+enum { ISteamRemoteStorage_UpdatePublishedFileFile = 32 };
+enum { ISteamRemoteStorage_UpdatePublishedFilePreviewFile = 33 };
+enum { ISteamRemoteStorage_UpdatePublishedFileTitle = 34 };
+enum { ISteamRemoteStorage_UpdatePublishedFileDescription = 35 };
+enum { ISteamRemoteStorage_UpdatePublishedFileVisibility = 36 };
+enum { ISteamRemoteStorage_UpdatePublishedFileTags = 37 };
+enum { ISteamRemoteStorage_CommitPublishedFileUpdate = 38 };
+enum { ISteamRemoteStorage_GetPublishedFileDetails = 39 };
+enum { ISteamRemoteStorage_DeletePublishedFile = 40 };
+enum { ISteamRemoteStorage_EnumerateUserPublishedFiles = 41 };
+enum { ISteamRemoteStorage_SubscribePublishedFile = 42 };
+enum { ISteamRemoteStorage_EnumerateUserSubscribedFiles = 43 };
+enum { ISteamRemoteStorage_UnsubscribePublishedFile = 44 };
+enum { ISteamRemoteStorage_UpdatePublishedFileSetChangeDescription = 45 };
+enum { ISteamRemoteStorage_GetPublishedItemVoteDetails = 46 };
+enum { ISteamRemoteStorage_UpdateUserPublishedItemVote = 47 };
+enum { ISteamRemoteStorage_GetUserPublishedItemVoteDetails = 48 };
+enum { ISteamRemoteStorage_EnumerateUserSharedWorkshopFiles = 49 };
+enum { ISteamRemoteStorage_PublishVideo = 50 };
+enum { ISteamRemoteStorage_SetUserPublishedFileAction = 51 };
+enum { ISteamRemoteStorage_EnumeratePublishedFilesByUserAction = 52 };
+enum { ISteamRemoteStorage_EnumeratePublishedWorkshopFiles = 53 };
+enum { ISteamRemoteStorage_UGCDownloadToLocation = 54 };
 static const SteamMethod STEAM_M_ISteamUserStats[] = {
     {"RequestCurrentStats", 0},
     {"GetStat_1", 2},
@@ -451,10 +439,6 @@ static const SteamMethod STEAM_M_ISteamUserStats[] = {
     {"GetGlobalStat_0", 39},
     {"GetGlobalStatHistory_1", 42},
     {"GetGlobalStatHistory_0", 41},
-    {"InstallPS3Trophies", 43},
-    {"GetTrophySpaceRequiredBeforeInstall", 44},
-    {"SetUserStatsData", 45},
-    {"GetUserStatsData", 46},
 };
 enum { ISteamUserStats_RequestCurrentStats = 0 };
 enum { ISteamUserStats_GetStat_1 = 2 };
@@ -499,10 +483,6 @@ enum { ISteamUserStats_GetGlobalStat_1 = 40 };
 enum { ISteamUserStats_GetGlobalStat_0 = 39 };
 enum { ISteamUserStats_GetGlobalStatHistory_1 = 42 };
 enum { ISteamUserStats_GetGlobalStatHistory_0 = 41 };
-enum { ISteamUserStats_InstallPS3Trophies = 43 };
-enum { ISteamUserStats_GetTrophySpaceRequiredBeforeInstall = 44 };
-enum { ISteamUserStats_SetUserStatsData = 45 };
-enum { ISteamUserStats_GetUserStatsData = 46 };
 static const SteamMethod STEAM_M_ISteamUGC[] = {
     {"CreateQueryUserUGCRequest", 0},
     {"CreateQueryAllUGCRequest_1", 2},

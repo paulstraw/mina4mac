@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runtime/steam_gen.h"
 
-# Interface version string -> (header, class, short name for thunk names)
+# Interface version string -> (header, class)
 IFACES = {
     "SteamUser020": ("isteamuser", "ISteamUser"),
     "SteamFriends017": ("isteamfriends", "ISteamFriends"),
@@ -38,13 +38,54 @@ BASE = {  # scalar type -> (size, natural alignment); None: not convertible (hos
 }
 
 
+# What the game was compiled with: MSVC on 32-bit Windows. Every other macro is taken as undefined, so blocks for
+# other platforms (_PS3, POSIX, __APPLE__...) are dropped before methods and fields are read.
+DEFINED = {"_WIN32", "_MSC_VER", "_M_IX86", "WIN32", "_WINDOWS"}
+
+
+def preprocess(text):
+    """Keep only the lines a Windows MSVC build sees: #if/#ifdef/#ifndef/#elif/#else/#endif evaluated against DEFINED
+    (defined(X) and bare names; anything else not defined counts as 0). #define and #include are left in."""
+    def cond(expr):
+        expr = re.sub(r"defined\s*\(?\s*(\w+)\s*\)?", lambda m: " 1 " if m.group(1) in DEFINED else " 0 ", expr)
+        expr = re.sub(r"[A-Za-z_]\w*", lambda m: "1" if m.group(0) in DEFINED else "0", expr)
+        expr = expr.replace("&&", " and ").replace("||", " or ").replace("!", " not ").replace(" not =", "!=")
+        try:
+            return bool(eval(expr, {}))
+        except Exception:
+            return False
+    out, stack = [], []  # stack: (this branch is on, a branch of this #if was taken, the enclosing block is on)
+    for line in text.split("\n"):
+        m = re.match(r"\s*#\s*(ifdef|ifndef|if|elif|else|endif)\b\s*(.*)", line)
+        on = all(s[0] for s in stack)
+        if not m:
+            if on:
+                out.append(line)
+            continue
+        d, rest = m.group(1), re.sub(r"//.*|/\*.*?\*/", "", m.group(2)).strip()
+        if d in ("ifdef", "ifndef", "if"):
+            v = (rest in DEFINED) if d == "ifdef" else (rest not in DEFINED) if d == "ifndef" else cond(rest)
+            stack.append([v, v])
+        elif d == "elif":
+            v = not stack[-1][1] and cond(rest)
+            if stack:
+                stack[-1] = [v, stack[-1][1] or v]
+        elif d == "else":
+            if stack:
+                stack[-1] = [not stack[-1][1], True]
+        elif stack:
+            stack.pop()
+    return "\n".join(out)
+
+
 def strip(body):
+    body = preprocess(body)
     body = re.sub(r"//.*", "", body)
     return re.sub(r"/\*.*?\*/", "", body, flags=re.S)
 
 
 def methods(hdr, cls):
-    s = hdr.read_text(encoding="latin-1")
+    s = preprocess(hdr.read_text(encoding="latin-1"))
     i = re.search(r"class " + cls + r"\s*\{", s).start()
     body = strip(s[i:s.index("\n};", i)])
     body = re.sub(r"STEAM_\w+\s*(\([^()]*\))?", "", body)
@@ -131,7 +172,7 @@ def main(sdk):
         lines.append(f"static const SteamMethod STEAM_M_{cls}[] = {{")
         lines += [f'    {{"{n}", {d}}},' for n, d, _ in ms]  # names and indices only: no SDK text
         lines.append("};")
-        for slot, (n, d, _) in enumerate(ms):
+        for n, d, _ in ms:
             lines.append(f"enum {{ {cls}_{n} = {d} }};")
     lines.append("static const SteamIface STEAM_IFACES[] = {")
     lines += [f'    {{"{v}", "{c}", sizeof STEAM_M_{c} / sizeof *STEAM_M_{c}, STEAM_M_{c}}},' for v, (_, c) in IFACES.items()]

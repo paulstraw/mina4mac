@@ -25,6 +25,7 @@
 enum { EXE_BASE = 0x400000, EXIT_RET = 0x0badf000 };
 extern const uint32_t EXE_ENTRY;  // of the noita.exe build_all.py recompiled (table.c)
 extern const unsigned char EXE_SHA256[32];
+void steam_env_init(void);  // steam.c
 
 // The recompiled code is for one exact noita.exe: the entry point alone can't tell two builds apart.
 static int exe_matches(const char *path) {
@@ -86,6 +87,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "%s isn't the noita.exe this binary was recompiled from (rebuild for this game folder)\n", path);
         return 2;
     }
+    steam_env_init();  // before any guest thread: setenv isn't thread-safe
     sched_init();
     rt_init();
     uint32_t entry = rt_map_pe(path, EXE_BASE);
