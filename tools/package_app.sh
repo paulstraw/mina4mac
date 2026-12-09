@@ -55,12 +55,9 @@ fi
 
 if [ $BUILD = 1 ]; then
     export NOITA_DIR="$SRC"  # tools/pe.py reads the modules from here
-    # Cached analysis (discover.pkl, regsum.pkl, ...) is for one noita.exe: drop it when the exe changes.
-    [ "$(cat build/noita/exe.sha256 2>/dev/null)" = "$EXE_SHA" ] || rm -rf build/noita
-    mkdir -p build/noita && echo "$EXE_SHA" >build/noita/exe.sha256
-    for m in noita msvcp120; do
-        [ -f "build/$m/discover.pkl" ] || uv run tools/discover.py "$m"
-    done
+    # discover.pkl records the file it was made from; rediscover when that isn't this install's (another build).
+    # memorder.pkl and regsum.pkl follow discover.pkl's mtime.
+    for m in noita msvcp120; do uv run tools/discover.py --if-stale "$m"; done
     uv run tools/build_all.py ${MINA4MAC_BUILD_ARGS:-}
 fi
 [ -x build/mina4mac ] || { echo "build/mina4mac is missing (run without --no-build)"; exit 1; }

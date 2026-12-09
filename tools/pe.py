@@ -57,6 +57,12 @@ def build_data(name: str) -> Path:
     return p if game_build() == "gog" else p.with_name(f"{p.stem}.{game_build()}{p.suffix}")
 
 
+@cache
+def module_sha256(module: str) -> str:
+    """SHA-256 of a module's file in game_dir(): cached analysis (discover.pkl) records it and is checked against it."""
+    return hashlib.sha256((game_dir() / MODULES[module][0]).read_bytes()).hexdigest()
+
+
 def build_dir(module: str) -> Path:
     """Where a module's outputs (discover.pkl, survey.pkl, image.bin, generated C) go."""
     return ROOT / "build" / module

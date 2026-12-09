@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from lift import FnLifter, Program, ROOT, Unsupported  # noqa: E402
 import regsum  # noqa: E402
 import slots  # noqa: E402
-from pe import MODULES, build_data, build_dir, load  # noqa: E402
+from pe import MODULES, build_data, build_dir, load, module_sha256  # noqa: E402
 import gen_gl  # noqa: E402
 import gen_sdl  # noqa: E402
 
@@ -242,6 +242,8 @@ def main():
     table += ["const uint32_t IC_TARGETS[] = {" + ",".join([f"{t:#x}u" for t in ic_fns] + ["0"]) + "};",
               f"const int IC_TARGET_COUNT = {len(ic_fns)};"]
     table.append(f"const uint32_t EXE_ENTRY = {load('noita').entry:#x}u;")  # main.c checks the exe it maps
+    sha = bytes.fromhex(module_sha256("noita"))
+    table.append("const unsigned char EXE_SHA256[32] = {" + ", ".join(f"{b:#04x}" for b in sha) + "};")
     (GEN / "table.c").write_text("\n".join(table))
     build_luajit()
     launcher = [*LAUNCHER, *SDL, *LUA, "sdl2_gen.c", "gl_gen.c"]

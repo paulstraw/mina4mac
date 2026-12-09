@@ -18,7 +18,7 @@ import capstone
 from capstone import x86
 
 sys.path.insert(0, str(Path(__file__).parent))
-from pe import MODULES, build_dir, load  # noqa: E402
+from pe import MODULES, build_dir, load, module_sha256  # noqa: E402
 
 
 # Mnemonics that compiled 32-bit user code never contains; seeing one means we are decoding data.
@@ -31,7 +31,15 @@ JUNK = {"in", "out", "insb", "insw", "insd", "outsb", "outsw", "outsd", "arpl", 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("module", nargs="?", default="noita", choices=MODULES)
+    ap.add_argument("--if-stale", action="store_true",
+                    help="only if build/<module>/discover.pkl is missing or for a different file (tools/package_app.sh)")
     args = ap.parse_args()
+    if args.if_stale:
+        try:
+            if pickle.load(open(build_dir(args.module) / "discover.pkl", "rb")).get("sha256") == module_sha256(args.module):
+                return
+        except (OSError, pickle.UnpicklingError, EOFError):
+            pass
     img = load(args.module)
     t_lo, t_hi = img.section(".text")
     text = img.read(t_lo, t_hi - t_lo)
@@ -179,7 +187,7 @@ def main():
     OUT = build_dir(args.module)
     OUT.mkdir(parents=True, exist_ok=True)
     with open(OUT / "discover.pkl", "wb") as f:
-        pickle.dump(dict(insns=insns, calls=sorted(call_targets), jump_tables=jump_tables,
+        pickle.dump(dict(sha256=module_sha256(args.module), insns=insns, calls=sorted(call_targets), jump_tables=jump_tables,
                          unresolved=unresolved_indirect_jmp, import_calls=import_calls), f)
 
     tsz = t_hi - t_lo
