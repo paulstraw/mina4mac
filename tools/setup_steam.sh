@@ -16,4 +16,7 @@ for sym in SteamAPI_Init SteamInternal_FindOrCreateUserInterface SteamAPI_Manual
 done
 mkdir -p build/steam_api
 cp "$SRC" build/steam_api/libsteam_api.dylib
+# The SDK is the user's own download from Valve, so the copy carries macOS's quarantine flag, and Gatekeeper
+# would refuse to load it from build/ ("Apple could not verify ..."). Copying it marks it as trusted.
+xattr -d com.apple.quarantine build/steam_api/libsteam_api.dylib 2>/dev/null || true
 echo "libsteam_api ($(lipo -archs "$SRC")): $SRC -> build/steam_api"
