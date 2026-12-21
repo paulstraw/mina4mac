@@ -190,7 +190,7 @@ The defaults match one developer's setup; these environment variables point the 
 | Variable | Used by | Default |
 | --- | --- | --- |
 | `NOITA_DIR` | the build, `check.sh`, `perfbench.sh` and `determinism.sh` (the mina4mac side) | `build/game` |
-| `NOITA_SRC` | `setup_game.sh` and `package_app.sh` (or pass the folder as an argument) | the Wine install below |
+| `NOITA_SRC` | `setup_game.sh` and `package_app.sh` (or pass the folder as an argument) | the Sikarugir wrapper's GOG install, as for `NOITA_WINE_DIR` |
 | `NOITA_WINE_APP` | `perfbench.sh` and `determinism.sh` (the Wine side): a Wineskin-style wrapper app | `~/Applications/Noita Sikarugir.app` |
 | `NOITA_WINE_DIR` | the same: the game folder inside the wrapper | `GOG Games/Noita` in the wrapper's `drive_c` |
 | `NOITA_WINE_USER` | the same: the Wine user whose save the game uses | `Sikarugir` |
