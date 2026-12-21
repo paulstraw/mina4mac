@@ -16,20 +16,24 @@
 #                                                with UNCAPPED=1, vsync is off and the frame limit 1000 for the run
 #   tools/perfbench.sh remove mina4mac|wine      disable + delete it again
 # mina4mac runs build/mina4mac (or $MINA4MAC_BIN, e.g. a copy for A/B runs) with extra arguments in MINA4MAC_ARGS.
-# The Wine build runs the Sikarugir wrapper (~/Applications/Noita Sikarugir.app), unchanged apart from its Program
-# Flags during the run. Keep the game window visible and the Mac otherwise idle: an occluded window can stall a
-# frame for many seconds, and results vary by about ±7% between runs, so compare medians of interleaved runs.
+# mina4mac uses the game copy in $NOITA_DIR (default build/game, see tools/setup_game.sh). The Wine build runs a
+# Wineskin-style wrapper ($NOITA_WINE_APP, default ~/Applications/Noita Sikarugir.app), unchanged apart from its
+# Program Flags during the run, with the game in $NOITA_WINE_DIR (default the prefix's C:\GOG Games\Noita) and the
+# save of Wine user $NOITA_WINE_USER (default Sikarugir). Keep the game window visible and the Mac otherwise idle:
+# an occluded window can stall a frame for many seconds, and results vary by about ±7% between runs, so compare
+# medians of interleaved runs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP="$HOME/Applications/Noita Sikarugir.app"
+APP="${NOITA_WINE_APP:-$HOME/Applications/Noita Sikarugir.app}"
 WINE_PREFIX="$APP/Contents/SharedSupport/prefix"
+WINE_GAME="${NOITA_WINE_DIR:-$WINE_PREFIX/drive_c/GOG Games/Noita}"
+WINE_USER="${NOITA_WINE_USER:-Sikarugir}"
 ARGS=(-no_logo_splashes -gamemode 0)
 dirs() {
     case "$1" in
-    mina4mac) GAME=build/game SAVE="$HOME/Library/Application Support/mina4mac/AppData/LocalLow/Nolla_Games_Noita" ;;
-    wine) GAME="$WINE_PREFIX/drive_c/GOG Games/Noita"
-          SAVE="$WINE_PREFIX/drive_c/users/Sikarugir/AppData/LocalLow/Nolla_Games_Noita" ;;
+    mina4mac) GAME="${NOITA_DIR:-build/game}" SAVE="$HOME/Library/Application Support/mina4mac/AppData/LocalLow/Nolla_Games_Noita" ;;
+    wine) GAME="$WINE_GAME" SAVE="$WINE_PREFIX/drive_c/users/$WINE_USER/AppData/LocalLow/Nolla_Games_Noita" ;;
     *) echo "mina4mac or wine"; exit 2 ;;
     esac
 }
@@ -93,13 +97,13 @@ run)
         trap 'stop; plutil -replace "Program Flags" -string "" "$APP/Contents/Info.plist"; cleanup; set_mod 0' EXIT
         open "$APP"
         pid=
-        # the game process itself ("C:\GOG Games\Noita\noita.exe ..."), not wine's short-lived helper processes
+        # the game process itself (e.g. "C:\GOG Games\Noita\noita.exe ..."), not wine's short-lived helper processes
         for _ in $(seq 1 60); do pid=$(pgrep -f '^C:.*noita\.exe' | head -1 || true); [ -n "$pid" ] && break; sleep 1; done
         [ -n "$pid" ] || { echo "the wrapper didn't start noita.exe"; exit 1; }
         caffeinate -d -u -w "$pid" &
         stop() {
             WINEPREFIX="$WINE_PREFIX" DYLD_FALLBACK_LIBRARY_PATH="$W/lib:$APP/Contents/Frameworks:/usr/lib" "$W/bin/wineserver" -k || true
-            sleep 2; pkill -f "$APP/Contents/MacOS/Sikarugir" || true
+            sleep 2; pkill -f "$APP/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$APP/Contents/Info.plist")" || true
         }
     fi
     for _ in $(seq 1 $((${TIMEOUT:-300} * 2))); do  # TIMEOUT seconds (slow counting builds need more)
@@ -121,5 +125,5 @@ run)
     [ -z "${3:-}" ] || tr -d '\r' <"$GAME/perfbench.txt" >"$3"
     grep -q "PERFBENCH done" "$GAME/perfbench.txt" || { echo "(incomplete; log: $log)"; exit 1; }
     ! grep -q "PERFBENCH fail" "$GAME/perfbench.txt" || { echo "(the scene failed)"; exit 1; } ;;
-*) sed -n '2,20p' "$0"; exit 2 ;;
+*) sed -n '2,24p' "$0"; exit 2 ;;
 esac

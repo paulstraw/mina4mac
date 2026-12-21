@@ -7,7 +7,7 @@ DLLs: SDL2, OpenGL, LuaJIT and FMOD are bridged to their macOS versions.
 ## What you need
 
 - A Mac with Apple Silicon (M1 or later), macOS 14 or later, and a few GB of free disk space.
-- Noita for Windows from GOG, the build of Jan 25 2025 (version `20250125-1640` on GOG). See [Supported builds](#supported-builds).
+- Noita for Windows, the build of Jan 25 2025, from GOG (version `20250125-1640`) or Steam. See [Supported builds](#supported-builds).
 - About 15 minutes, most of it waiting for the build.
 
 This repository contains no game code or assets, so there's no download-and-play app: you build `Noita.app`
@@ -49,7 +49,7 @@ The remaining commands run from this `mina4mac` folder. If you cloned without `-
 
 ### 3. Get Noita's Windows files onto your Mac
 
-You need the folder that contains `noita.exe` (along with `data/`, `msvcp120.dll` and the rest). There are two
+You need the folder that contains `noita.exe` (along with `data/`, `msvcp120.dll` and the rest). There are three
 ways to get it:
 
 - **If you already play Noita through Wine** (CrossOver, Whisky, Porting Kit, a Wineskin/Sikarugir wrapper): the
@@ -67,6 +67,16 @@ ways to get it:
 
   The game folder is `~/Games/Noita`, or `~/Games/Noita/app` if innoextract put the files in an `app` subfolder:
   use whichever one contains `noita.exe`.
+- **From Steam**, on the Mac itself (Steam won't install Noita on a Mac, but it downloads the Windows files): in
+  Terminal, run `open steam://open/console`, and in the Console tab that opens in Steam, run
+  `download_depot 881100 881101`. When it finishes it prints the folder it downloaded to (under
+  `~/Library/Application Support/Steam/`); copy that folder somewhere permanent, since Steam may clean it up:
+
+  ```sh
+  ditto ~/Library/Application\ Support/Steam/Steam.AppBundle/Steam/Contents/MacOS/steamapps/content/app_881100/depot_881101 ~/Games/Noita
+  ```
+
+  (Use the folder Steam printed if it's a different one.) The game folder is `~/Games/Noita`.
 
 Keep this folder where it is: the app runs the game from it.
 
@@ -127,16 +137,32 @@ prefix). Back up both sides first.
 
 ## Supported builds
 
-Only the GOG build of Jan 25 2025 (listed on GOG as version `20250125-1640`) is supported, and step 5 refuses any other `noita.exe`. The Steam version is a
-different binary and doesn't work. When Noita is patched, the runtime has to be updated for the new build before it
-works, so keep a copy of the supported game folder (and its installer).
+Two builds of Jan 25 2025 are supported: GOG's (listed as version `20250125-1640`) and Steam's (depot 881101, the
+`noita.exe` with SHA-256 `808d2a0a…`); step 5 refuses any other `noita.exe`. They're the same game, so saves work
+with either.
 
-Tested on an M1 Max with macOS 26.6. Other chips and macOS versions haven't been tried yet, so please include yours
+The Steam build connects to Steam (presence and play time, achievements, subscribed Workshop mods) if you give it
+Valve's macOS `libsteam_api.dylib` before step 5: download Steamworks SDK 1.57 from
+[partner.steamgames.com](https://partner.steamgames.com/downloads/list) (any Steam account can sign in and accept
+the SDK agreement; 1.57 is the newest SDK whose `SteamAPI_Init` the bridge can use), then run
+
+```sh
+tools/setup_steam.sh <sdk>/redistributable_bin/osx/libsteam_api.dylib
+```
+
+Step 5 then ends with `Steam yes`. Steam must be running and logged in when you start the game; otherwise, or
+without the library, it runs offline, and the log (see [Troubleshooting](#troubleshooting)) says why. Steam's own
+Noita entry stays greyed out on a Mac: to start the game from Steam, add the app with Games → Add a Non-Steam Game
+to My Library; it still counts as Noita. Cloud saves don't sync, as the game relies on Steam Auto-Cloud, which is
+set up for Windows only, and the Steam overlay doesn't appear. When Noita is patched, the runtime has to be updated for the new build before it
+works, so keep a copy of the supported game folder (and its installer, for GOG).
+
+Tested on an M1 Max with macOS 26.6 (GOG) and an M4 Pro (Steam). Other chips and macOS versions haven't been tried yet, so please include yours
 in bug reports.
 
 ## Troubleshooting
 
-- **"… is not the supported build"**: your `noita.exe` is a different version (or the Steam build). See
+- **"… is not a supported build"**: your `noita.exe` is a different version. See
   [Supported builds](#supported-builds).
 - **"no Noita install at …"**: the path in step 5 isn't the folder that contains `noita.exe` and `data/`.
 - **No sound**: step 4 wasn't done, or was done after step 5. Run `tools/setup_fmod.sh`, then steps 5 and 6 again.
@@ -151,13 +177,24 @@ in bug reports.
 ## Development
 
 `docs/PLAN.md` and `docs/PLAN2.md` describe the design and record the history. The tools work on a copy of the game in
-`build/game`: copy the binaries there, then `tools/setup_game.sh` adds `data/` and `mods/`.
+`build/game` (or `$NOITA_DIR`, see below): copy the binaries there, then `tools/setup_game.sh` adds `data/` and `mods/`.
 `uv run tools/build_all.py` builds `build/mina4mac` with ThinLTO (about 3 minutes; `--lto off` skips it), and
 `tools/check.sh` runs the verification sequence. `tools/determinism.sh run` checks world generation against the Wine
 build without clicks. The build first runs `tools/regsum.py`, which proves per function which callee-saved registers
 it preserves and how many argument bytes it pops, so call sites can skip reloads (cached in `build/<module>/regsum.pkl`;
 about 2 minutes when the lifter changes). `build_all.py --sync check` builds a binary that verifies every skipped
 reload at run time and exits 12 on a wrong summary; `--sync full` turns the optimization off.
+
+The defaults match one developer's setup; these environment variables point the tools at yours:
+
+| Variable | Used by | Default |
+| --- | --- | --- |
+| `NOITA_DIR` | the build, `check.sh`, `perfbench.sh` and `determinism.sh` (the mina4mac side) | `build/game` |
+| `NOITA_SRC` | `setup_game.sh` and `package_app.sh` (or pass the folder as an argument) | the Sikarugir wrapper's GOG install, as for `NOITA_WINE_DIR` |
+| `NOITA_WINE_APP` | `perfbench.sh` and `determinism.sh` (the Wine side): a Wineskin-style wrapper app | `~/Applications/Noita Sikarugir.app` |
+| `NOITA_WINE_DIR` | the same: the game folder inside the wrapper | `GOG Games/Noita` in the wrapper's `drive_c` |
+| `NOITA_WINE_USER` | the same: the Wine user whose save the game uses | `Sikarugir` |
+| `LLVM_UNDNAME` | `undnametest.py` (run by `check.sh`; `brew install llvm`) | Homebrew's, else the one on `PATH` |
 
 Optional profile-guided build: `tools/pgo.sh` builds an instrumented `build/mina4mac`, trains it on the perfbench
 scenes (`tools/perfbench.sh install mina4mac` first; about 10 minutes, since the instrumented game runs ~12× slower),

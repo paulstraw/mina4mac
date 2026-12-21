@@ -11,16 +11,19 @@
 #   tools/determinism.sh run [binary]    unattended, mina4mac only: pause the perfbench mod, install seedprint, start a
 #                                        fresh run with -gamemode 0 (no menu), wait for "SEEDPRINT done", stop the game,
 #                                        restore the mods, then diff against the Wine build (default build/mina4mac)
-# Defaults: mina4mac is build/game with ~/Library/Application Support/mina4mac/.../Nolla_Games_Noita; the Wine build
-# (tools/determinism.sh install wine) is the Sikarugir wrapper's GOG install and save.
+# Defaults: mina4mac is $NOITA_DIR (default build/game) with ~/Library/Application Support/mina4mac/.../Nolla_Games_Noita;
+# the Wine build (tools/determinism.sh install wine) is the game in $NOITA_WINE_DIR (default C:\GOG Games\Noita in
+# the prefix of $NOITA_WINE_APP, default ~/Applications/Noita Sikarugir.app) with Wine user $NOITA_WINE_USER's save
+# (default Sikarugir).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-WINE_PREFIX="$HOME/Applications/Noita Sikarugir.app/Contents/SharedSupport/prefix/drive_c"
+WINE_PREFIX="${NOITA_WINE_APP:-$HOME/Applications/Noita Sikarugir.app}/Contents/SharedSupport/prefix/drive_c"
 dirs() {  # dirs <name|game dir> [save dir]
     case "$1" in
-    mina4mac) GAME=build/game SAVE="$HOME/Library/Application Support/mina4mac/AppData/LocalLow/Nolla_Games_Noita" ;;
-    wine) GAME="$WINE_PREFIX/GOG Games/Noita" SAVE="$WINE_PREFIX/users/Sikarugir/AppData/LocalLow/Nolla_Games_Noita" ;;
+    mina4mac) GAME="${NOITA_DIR:-build/game}" SAVE="$HOME/Library/Application Support/mina4mac/AppData/LocalLow/Nolla_Games_Noita" ;;
+    wine) GAME="${NOITA_WINE_DIR:-$WINE_PREFIX/GOG Games/Noita}"
+          SAVE="$WINE_PREFIX/users/${NOITA_WINE_USER:-Sikarugir}/AppData/LocalLow/Nolla_Games_Noita" ;;
     *) GAME=$1 SAVE=$2 ;;
     esac
 }
@@ -91,5 +94,5 @@ run)
     done
     grep -q "SEEDPRINT done" "$GAME/seedprint.txt" 2>/dev/null || { echo "no SEEDPRINT done (log: build/determinism_run.log)"; exit 1; }
     "$0" diff ;;
-*) sed -n '2,15p' "$0"; exit 2 ;;
+*) sed -n '2,17p' "$0"; exit 2 ;;
 esac

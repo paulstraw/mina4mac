@@ -8,6 +8,7 @@
 //   env_test <noita image.bin> <msvcp120.dll>
 #include <pthread.h>
 #include <signal.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,6 +23,7 @@
 #include "host.h"
 #include "msvcr120.h"
 #include "proc.h"
+#include "steam_gen.h"
 
 // "Recompiled" guest functions for the initializer tables and exit handlers: each appends its tag to
 // CALLS and returns (cdecl, no args) 0, except G_SEVEN which returns 7.
@@ -108,6 +110,38 @@ static uint32_t call(CPU *c, const char *dll, const char *name, int n, const uin
 #define CRT(name, ...) (call(&c, "MSVCR120.dll", name, sizeof((uint32_t[]){__VA_ARGS__}) / 4, (uint32_t[]){__VA_ARGS__}), c.eax)
 #define SDL(name, ...) (call(&c, "SDL2.dll", name, sizeof((uint32_t[]){__VA_ARGS__}) / 4, (uint32_t[]){__VA_ARGS__}), c.eax)
 #define K32(name, ...) (call(&c, "KERNEL32.dll", name, sizeof((uint32_t[]){__VA_ARGS__}) / 4, (uint32_t[]){__VA_ARGS__}), c.eax)
+
+// Steam: fake native objects and callback queue for steam_test_online (steam.c).
+void steam_test_online(void *const objs[], bool (*next)(int32_t, void *), void (*free_last)(int32_t));
+static char ACH[64];
+static int STORED;
+static bool fake_set_achievement(void *self, const char *name) { (void)self; snprintf(ACH, sizeof ACH, "%s", name); return true; }
+static bool fake_store_stats(void *self) { (void)self; STORED++; return true; }
+static void *USER_STATS_VT[128], *USER_STATS_OBJ[1] = {USER_STATS_VT};
+typedef struct { int32_t user, id; uint8_t *param; int32_t size; } FakeMsg;
+static uint8_t QPARAM[16];  // DownloadItemResult_t, macOS layout (pack 4): app id @0, file id @4, result @12
+static int QLEFT;
+static int32_t QID;
+static bool fake_next(int32_t pipe, void *m) {
+    (void)pipe;
+    if (!QLEFT) return false;
+    QLEFT--;
+    *(FakeMsg *)m = (FakeMsg){1, QID, QPARAM, sizeof QPARAM};
+    return true;
+}
+static void fake_free(int32_t pipe) { (void)pipe; }
+static const SteamCallback *steam_cb(const char *name) {
+    for (int i = 0; i < STEAM_NCALLBACKS; i++) if (!strcmp(STEAM_CALLBACKS[i].name, name)) return &STEAM_CALLBACKS[i];
+    return NULL;
+}
+// A __thiscall proxy method by name: this in ecx, n stack arguments.
+static uint32_t steam_method(CPU *c, uint32_t obj, const char *name, int n, const uint32_t *args) {
+    const SteamIface *f = &STEAM_IFACES[4];  // ISteamUserStats
+    int k = 0;
+    while (k < f->n && strcmp(f->m[k].name, name)) k++;
+    c->ecx = obj;
+    return call_guest(c, rd32(rd32(obj) + 4 * k), n, args);
+}
 
 static int all(uint32_t p, uint8_t v, uint32_t n) {
     for (uint32_t i = 0; i < n; i++) if (rd8(p + i) != v) return 0;
@@ -317,6 +351,13 @@ static void initializer_imports(CPU *cp, CPU *c2) {
     char out[600];
     utf16_to_utf8(path, out, sizeof out);
     CHECK("PathAppendW + canonicalise", c.eax == 1 && !strcmp(out, "Z:\\a\\c\\d.txt"), 1);
+    // A path with a drive or a UNC path replaces the first one (Steam's workshop install folders).
+    call(&c, "SHLWAPI.dll", "PathAppendW", 2, (uint32_t[]){path, gws("Y:\\w\\mod.xml")});
+    utf16_to_utf8(path, out, sizeof out);
+    CHECK("PathAppendW drive path replaces", c.eax == 1 && !strcmp(out, "Y:\\w\\mod.xml"), 1);
+    call(&c, "SHLWAPI.dll", "PathAppendW", 2, (uint32_t[]){path, gws("\\\\srv\\share\\f")});
+    utf16_to_utf8(path, out, sizeof out);
+    CHECK("PathAppendW UNC path replaces", c.eax == 1 && !strcmp(out, "\\\\srv\\share\\f"), 1);
     CHECK("GetCurrentDirectoryW too small", K32("GetCurrentDirectoryW", 2, path) > 3, 1);
     uint32_t len = K32("GetCurrentDirectoryW", 260, path);
     utf16_to_utf8(path, out, sizeof out);
@@ -495,6 +536,68 @@ static void sdl_main_imports(CPU *cp) {
 
     // Galaxy offline, GL with no context current (a no-op, still popping its stdcall args).
     CHECK("Galaxy User() = NULL", (call(&c, "Galaxy.dll", "?User@api@galaxy@@YAPAVIUser@12@XZ", 0, NULL), c.eax), 0);
+    // Steam offline: Init fails, no relaunch, and an interface context ({init fn, counter, pointer}) gives a NULL pointer
+    // without running its init function.
+    setenv("MINA4MAC_STEAM", "off", 1);
+    CHECK("SteamAPI_RestartAppIfNecessary = 0", (call(&c, "steam_api.dll", "SteamAPI_RestartAppIfNecessary", 1, (uint32_t[]){881100}), c.eax), 0);
+    CHECK("SteamAPI_Init offline = 0", (call(&c, "steam_api.dll", "SteamAPI_Init", 0, NULL), c.eax), 0);
+    uint32_t sctx = heap_calloc(1, 12);
+    wr32(sctx, 0x0badf00d);  // never called: no recompiled function there
+    CHECK("ContextInit returns &ctx[2]", (call(&c, "steam_api.dll", "SteamInternal_ContextInit", 1, (uint32_t[]){sctx}), c.eax), sctx + 8);
+    CHECK("ContextInit offline: NULL interface", rd32(sctx + 8), 0);
+    // A CCallbackBase {vtable, flags byte, callback id}: registering sets the id and the registered flag, as the SDK does.
+    uint32_t scb = heap_calloc(1, 12);
+    call(&c, "steam_api.dll", "SteamAPI_RegisterCallback", 2, (uint32_t[]){scb, 1101});
+    CHECK("RegisterCallback: flag and id", rd8(scb + 4) * 10000 + rd32(scb + 8), 11101);
+    call(&c, "steam_api.dll", "SteamAPI_UnregisterCallback", 1, (uint32_t[]){scb});
+    CHECK("UnregisterCallback clears the flag", rd8(scb + 4), 0);
+    // The generated Windows/macOS callback layouts: DownloadItemResult_t {uint32 app; uint64 file; int32 result}.
+    const SteamCallback *dl = steam_cb("DownloadItemResult_t");
+    CHECK("DownloadItemResult_t sizes (Windows, macOS)", dl ? dl->win_size * 100 + dl->mac_size : 0, 2416);
+    CHECK("DownloadItemResult_t file id offsets", dl ? dl->f[1].win * 10 + dl->f[1].mac : 0, 84);
+    CHECK("DownloadItemResult_t result offsets", dl ? dl->f[2].win * 100 + dl->f[2].mac : 0, 1612);
+    // Online, with a fake ISteamUserStats: the proxy calls the native method by its declaration index.
+    USER_STATS_VT[ISteamUserStats_SetAchievement] = (void *)fake_set_achievement;
+    USER_STATS_VT[ISteamUserStats_StoreStats] = (void *)fake_store_stats;
+    void *objs[STEAM_NIFACES] = {0};
+    objs[4] = USER_STATS_OBJ;
+    steam_test_online(objs, fake_next, fake_free);
+    uint32_t sver = guest_strdup(STEAM_IFACES[4].version), sname = guest_strdup("ACH_TEST");
+    uint32_t proxy = (call(&c, "steam_api.dll", "SteamInternal_FindOrCreateUserInterface", 2, (uint32_t[]){1, sver}), c.eax);
+    CHECK("FindOrCreateUserInterface online: a proxy", proxy != 0, 1);
+    CHECK("proxy SetAchievement reaches the native method", steam_method(&c, proxy, "SetAchievement", 1, (uint32_t[]){sname}) && !strcmp(ACH, "ACH_TEST"), 1);
+    // ContextInit online runs the init function once per counter (SetLastError stands in for it: it records its argument).
+    uint32_t sctx2 = heap_calloc(1, 12);
+    wr32(sctx2, rt_thunk("KERNEL32.dll", "SetLastError"));
+    K32("SetLastError", 0);
+    call(&c, "steam_api.dll", "SteamInternal_ContextInit", 1, (uint32_t[]){sctx2});
+    CHECK("ContextInit online runs init on &ctx[2]", K32("GetLastError"), sctx2 + 8);
+    K32("SetLastError", 0);
+    call(&c, "steam_api.dll", "SteamInternal_ContextInit", 1, (uint32_t[]){sctx2});
+    CHECK("ContextInit runs init only once", K32("GetLastError"), 0);
+    // Callbacks: a CCallbackBase whose Run(param) is SetLastError (records the converted param's address) and whose
+    // GetCallbackSizeBytes is `mov eax, size; ret`. Delivered only if that size matches the Windows layout.
+    uint32_t svt = heap_calloc(4, 3), ssize = heap_calloc(1, 8), scb2 = heap_calloc(1, 12);
+    wr32(svt + 4, rt_thunk("KERNEL32.dll", "SetLastError"));
+    wr32(svt + 8, ssize);
+    wr32(scb2, svt);
+    wr8(ssize, 0xb8), wr32(ssize + 1, dl ? dl->win_size : 0), wr8(ssize + 5, 0xc3);
+    call(&c, "steam_api.dll", "SteamAPI_RegisterCallback", 2, (uint32_t[]){scb2, dl ? dl->id : 0});
+    QID = dl ? dl->id : 0, QLEFT = 1;
+    K32("SetLastError", 0);
+    call(&c, "steam_api.dll", "SteamAPI_RunCallbacks", 0, NULL);
+    CHECK("RunCallbacks delivers a registered callback", K32("GetLastError") != 0, 1);
+    wr32(ssize + 1, 99);  // the game's size disagrees with the layout: not delivered
+    QLEFT = 1;
+    K32("SetLastError", 0);
+    call(&c, "steam_api.dll", "SteamAPI_RunCallbacks", 0, NULL);
+    CHECK("RunCallbacks skips a callback whose size disagrees", K32("GetLastError"), 0);
+    call(&c, "steam_api.dll", "SteamAPI_UnregisterCallback", 1, (uint32_t[]){scb2});
+    // After Shutdown, proxies stay callable and return false without reaching Steam.
+    call(&c, "steam_api.dll", "SteamAPI_Shutdown", 0, NULL);
+    ACH[0] = 0;
+    CHECK("proxy after Shutdown returns false", steam_method(&c, proxy, "SetAchievement", 1, (uint32_t[]){sname}), 0);
+    CHECK("proxy after Shutdown doesn't reach Steam", ACH[0], 0);
     // FMOD bridge over the silent stub backend: handles, user data, version, empty banks, per-path descriptions.
     setenv("MINA4MAC_AUDIO", "stub", 1);
 #define FS(name, ...) (call(&c, "fmodstudio.dll", name, sizeof((uint32_t[]){__VA_ARGS__}) / 4, (uint32_t[]){__VA_ARGS__}), c.eax)
