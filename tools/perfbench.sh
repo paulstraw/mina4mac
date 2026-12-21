@@ -16,18 +16,19 @@
 #                                                with UNCAPPED=1, vsync is off and the frame limit 1000 for the run
 #   tools/perfbench.sh remove mina4mac|wine      disable + delete it again
 # mina4mac runs build/mina4mac (or $MINA4MAC_BIN, e.g. a copy for A/B runs) with extra arguments in MINA4MAC_ARGS.
-# The Wine build runs the Sikarugir wrapper (~/Applications/Noita Sikarugir.app), unchanged apart from its Program
+# mina4mac uses the game copy in $NOITA_DIR (default build/game, see tools/setup_game.sh). The Wine build runs the
+# Sikarugir wrapper ($NOITA_WINE_APP, default ~/Applications/Noita Sikarugir.app), unchanged apart from its Program
 # Flags during the run. Keep the game window visible and the Mac otherwise idle: an occluded window can stall a
 # frame for many seconds, and results vary by about ±7% between runs, so compare medians of interleaved runs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP="$HOME/Applications/Noita Sikarugir.app"
+APP="${NOITA_WINE_APP:-$HOME/Applications/Noita Sikarugir.app}"
 WINE_PREFIX="$APP/Contents/SharedSupport/prefix"
 ARGS=(-no_logo_splashes -gamemode 0)
 dirs() {
     case "$1" in
-    mina4mac) GAME=build/game SAVE="$HOME/Library/Application Support/mina4mac/AppData/LocalLow/Nolla_Games_Noita" ;;
+    mina4mac) GAME="${NOITA_DIR:-build/game}" SAVE="$HOME/Library/Application Support/mina4mac/AppData/LocalLow/Nolla_Games_Noita" ;;
     wine) GAME="$WINE_PREFIX/drive_c/GOG Games/Noita"
           SAVE="$WINE_PREFIX/drive_c/users/Sikarugir/AppData/LocalLow/Nolla_Games_Noita" ;;
     *) echo "mina4mac or wine"; exit 2 ;;
