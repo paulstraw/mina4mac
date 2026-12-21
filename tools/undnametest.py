@@ -4,8 +4,12 @@ msvcp120.dll. llvm-undname's output is normalised to MSVC's type_info::name styl
 members) are counted, not failed; any other difference fails.
 
   uv run tools/undnametest.py [-v]
+
+llvm-undname is $LLVM_UNDNAME, else Homebrew's (/opt/homebrew/opt/llvm/bin), else the one on PATH.
 """
+import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -13,7 +17,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from pe import ROOT, game_dir  # noqa: E402
 
-UNDNAME = "/opt/homebrew/opt/llvm/bin/llvm-undname"
+HOMEBREW_UNDNAME = "/opt/homebrew/opt/llvm/bin/llvm-undname"
+UNDNAME = os.environ.get("LLVM_UNDNAME") or (
+    HOMEBREW_UNDNAME if os.path.exists(HOMEBREW_UNDNAME) else shutil.which("llvm-undname"))
 
 
 def rtti_names():
@@ -34,6 +40,8 @@ def normalise(s):
 
 
 def main():
+    if not UNDNAME:
+        sys.exit("no llvm-undname: brew install llvm, or set LLVM_UNDNAME to its path")
     names = rtti_names()
     exe = ROOT / "build/undnametest"
     subprocess.run(["clang", "-O2", "-Wall", "-Wextra", "-Werror", str(ROOT / "runtime/undname.c"),
